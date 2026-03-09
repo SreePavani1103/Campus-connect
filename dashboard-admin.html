@@ -1,0 +1,1281 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Connect</title>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCurgvew2gVG5S4rkRhOYyhmNSk4BU4qY",
+        authDomain: "campus-hub-2cd64.firebaseapp.com",
+        projectId: "campus-hub-2cd64",
+        storageBucket: "campus-hub-2cd64.firebasestorage.app",
+        messagingSenderId: "1023468926608",
+        appId: "11023468926608webcf0242c15d6f4337c7ca15",
+        measurementId: "G-VP9DHVXVYD"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    window.db = firebase.firestore();  // Global Firestore
+    window.auth = firebase.auth();     // Global Auth
+</script>
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --success: #059669;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card: #fff;
+            --border: #e2e8f0;
+            --text: #1e293b;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:var(--bg);
+            color:var(--text);
+        }
+        .container {
+            max-width:1400px;
+            margin:0 auto;
+            padding:1.5rem;
+        }
+        header {
+            background:var(--card);
+            box-shadow:0 2px 10px rgba(0,0,0,0.1);
+            position:sticky;
+            top:0;
+            z-index:100;
+        }
+        .header-top {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:1rem;
+        }
+        .logo {
+            font-size:1.75rem;
+            font-weight:800;
+            background:linear-gradient(135deg,var(--primary),#7c3aed);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+        }
+        .header-actions { display:flex; gap:1rem; align-items:center; }
+        .user-info { display:flex; align-items:center; gap:0.5rem; font-weight:500; }
+        .nav-tabs { display:flex; gap:0.25rem; background:var(--border); border-radius:9999px; padding:0.25rem; }
+        .nav-tab {
+            padding:0.75rem 1.5rem;
+            border-radius:9999px;
+            font-weight:600;
+            cursor:pointer;
+            transition:all 0.2s;
+        }
+        .nav-tab.active { background:var(--primary); color:#fff; }
+        .btn {
+            padding:0.625rem 1.25rem;
+            border:none;
+            border-radius:0.5rem;
+            font-weight:600;
+            cursor:pointer;
+            transition:all 0.2s;
+        }
+        .btn-primary { background:var(--primary); color:#fff; }
+        .btn-secondary { background:#e5e7eb; color:#111827; }
+        .btn-success { background:var(--success); color:#fff; }
+        .btn-danger { background:var(--danger); color:#fff; }
+
+        .main-layout {
+            /* 🔥 REMOVED GRID: This allows contents to take full width */
+            margin-top:2rem;
+            display: block;
+        }
+
+        .search-filters {
+            background:var(--card);
+            padding:1.75rem;
+            border-radius:1rem;
+            box-shadow:0 4px 20px rgba(0,0,0,0.08);
+            margin-bottom:2rem;
+        }
+        .filters-grid {
+            display:grid;
+            grid-template-columns:2fr 0.8fr 1fr 0.5fr; 
+            gap:1.25rem;
+            align-items:end;
+        }
+        @media (max-width: 1200px) {
+             .filters-grid {
+                 grid-template-columns: 2fr 1fr 1fr; 
+             }
+             .filters-grid .filter-group:last-child {
+                 grid-column: 1 / -1; 
+                 margin-top: 1rem;
+             }
+        }
+        .filter-group { display:flex; flex-direction:column; gap:0.5rem; min-width:0; }
+        .filter-label {
+            font-size:0.875rem;
+            font-weight:600;
+            color:#64748b;
+            text-transform:uppercase;
+            letter-spacing:0.05em;
+        }
+        .search-input,
+        .filter-select {
+            padding:1rem 1.25rem;
+            border:2px solid var(--border);
+            border-radius:0.875rem;
+            font-size:1rem;
+            height:56px;
+            width:100%;
+            background:var(--card);
+            transition:border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input:focus,
+        .filter-select:focus {
+            outline:none;
+            border-color:var(--primary);
+            box-shadow:0 0 0 3px rgba(79,70,229,0.1);
+        }
+
+        /* 🔥 NEW LAYOUT: Events Left, Admin Right 🔥 */
+        .events-wrapper {
+            display: grid;
+            grid-template-columns: 1fr 300px; /* Events take remaining space, Admin box fixed 300px */
+            gap: 2rem;
+            align-items: start;
+        }
+        
+        /* Sticky Admin Sidebar: Stays in view while scrolling */
+        #adminPostsBox {
+            position: sticky;
+            top: 100px; /* Adjust based on header height */
+        }
+
+        @media (max-width: 1100px) {
+            .events-wrapper {
+                grid-template-columns: 1fr; /* Stack on smaller screens */
+            }
+            #adminPostsBox {
+                position: static; /* Remove sticky on mobile */
+            }
+        }
+        /* END NEW STYLES */
+
+        @media (max-width:768px){
+            .filters-grid{grid-template-columns:1fr; gap:1rem;}
+            .search-input,.filter-select{height:52px;}
+            .container{padding:1rem;}
+            .header-top{flex-direction:column; gap:1rem; text-align:center;}
+            .main-layout{grid-template-columns:1fr; gap:1rem;}
+            .event-header{flex-direction:column; align-items:flex-start; gap:1rem;}
+            .form-grid{gap:1rem; padding:1.5rem;}
+             .filters-grid .filter-group:last-child {
+                 grid-column: auto;
+                 margin-top: 0;
+             }
+        }
+
+        .events-grid{display:grid; gap:1.5rem;}
+        .event-card{
+            background:var(--card);
+            border-radius:1rem;
+            padding:1.75rem;
+            box-shadow:0 8px 32px rgba(0,0,0,0.08);
+            border:1px solid var(--border);
+            transition:transform 0.2s, box-shadow 0.2s;
+        }
+        .event-card:hover{transform:translateY(-4px); box-shadow:0 20px 40px rgba(0,0,0,0.12);}
+        .event-header{display:flex; justify-content:space-between; align-items:flex-start; gap:1.5rem; margin-bottom:1rem;}
+        .event-badge{
+            display:inline-flex;
+            align-items:center;
+            gap:0.5rem;
+            padding:0.5rem 1rem;
+            border-radius:9999px;
+            font-size:0.875rem;
+            font-weight:600;
+        }
+        .badge-contests{background:linear-gradient(135deg,#ef4444,#f59e0b); color:#fff;}
+        .badge-sports{background:linear-gradient(135deg,#10b981,#34d399); color:#fff;}
+        .badge-cultural{background:linear-gradient(135deg,#8b5cf6,#c084fc); color:#fff;}
+        
+        .status-badge{
+            padding:0.25rem 0.75rem;
+            border-radius:9999px;
+            font-size:0.75rem;
+            font-weight:600;
+        }
+        .status-approved{background:#dcfce7; color:var(--success);}
+        .status-success-reg { background:#d1fae5; color:var(--success); border:1px solid var(--success); } 
+        .status-secondary { background:#f3f4f6; color:#4b5563; } 
+        .status-warning { background:#fcd34d; color:#b45309; } 
+        .status-primary-upcoming { background:#e0e7ff; color:var(--primary); } 
+
+        .event-actions{
+            display:flex; 
+            flex-direction: row; 
+            gap:0.75rem; 
+            justify-content: flex-end; 
+            align-items:center;
+        }
+
+        .calendar-container{
+            background:var(--card);
+            padding:1.75rem;
+            border-radius:1rem;
+            box-shadow:0 4px 20px rgba(0,0,0,0.08);
+        }
+        .calendar-nav{
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:1.5rem;
+            flex-wrap:wrap;
+            gap:0.5rem;
+        }
+        .calendar-title{font-size:1.5rem; font-weight:800; color:var(--text);}
+        .calendar-grid{
+            display:grid;
+            grid-template-columns:repeat(7,1fr);
+            gap:0.1rem;
+        }
+        .calendar-header{
+            font-weight:700;
+            text-align:center;
+            padding:1rem;
+            font-size:0.875rem;
+            color:#64748b;
+            text-transform:uppercase;
+            letter-spacing:0.05em;
+        }
+        .calendar-day{
+            padding:0.5rem;
+            border-radius:0.75rem;
+            border:2px solid transparent;
+            cursor:pointer;
+            transition:all 0.2s;
+            text-align:center;
+            min-height:100px;
+            position:relative;
+        }
+        .calendar-day:hover{border-color:var(--primary);}
+        .calendar-day.inactive{color:#ccc; cursor:default;}
+        .calendar-day.today{border-color:var(--success); background:#e0f7e9;}
+        .calendar-day.has-events{background:#eff6ff; border-color:#93c5fd;}
+        .calendar-day.has-events:hover{background:#dbeafe;}
+        .day-number{font-size:1.25rem; font-weight:700;}
+        .day-events{font-size:0.75rem; margin-top:0.25rem; line-height:1.2; max-height:4rem; overflow:hidden; text-overflow:ellipsis; color:var(--primary);}
+        .day-events span{display:block; padding:0.1rem 0;} 
+
+        /* SIDEBAR STYLES */
+        .sidebar-card {
+            background:var(--card);
+            padding:1.5rem;
+            border-radius:1rem;
+            box-shadow:0 4px 20px rgba(0,0,0,0.08);
+            border:1px solid var(--border);
+            margin-bottom:1.5rem;
+        }
+        .sidebar-title {
+            font-size:1.25rem;
+            font-weight:700;
+            color:var(--primary);
+            margin-bottom:1rem;
+            padding-bottom:0.5rem;
+            border-bottom:1px solid var(--border);
+        }
+        .post-list { list-style:none; padding:0; }
+        .post-item {
+            margin-bottom:1rem;
+            padding-bottom:1rem;
+            border-bottom:1px dashed var(--border);
+        }
+        .post-item:last-child { margin-bottom:0; padding-bottom:0; border-bottom:none; }
+        .post-title { font-size:1rem; font-weight:600; line-height:1.4; color:var(--text); }
+        .post-meta { font-size:0.875rem; color:#64748b; margin-top:0.25rem; }
+
+        .modal-overlay{
+            position:fixed;
+            top:0; left:0; right:0; bottom:0;
+            background:rgba(0,0,0,0.6);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            z-index:1000;
+            padding:1rem;
+        }
+        .modal-content{
+            background:var(--card);
+            width:100%;
+            max-width:900px;
+            max-height:95vh;
+            border-radius:1.5rem;
+            overflow:auto;
+            box-shadow:0 25px 50px rgba(0,0,0,0.25);
+        }
+        .modal-header{
+            padding:2rem 2rem 1.5rem;
+            background:linear-gradient(135deg,var(--primary),#7c3aed);
+            color:#fff;
+            display:flex;
+            justify-content:space-between;
+        }
+        .modal-title{font-size:1.75rem; font-weight:800;}
+        .form-grid{
+            display:grid;
+            grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+            gap:1.5rem;
+            padding:2rem;
+        }
+        .form-group{display:flex; flex-direction:column;}
+        .form-label{font-weight:600; margin-bottom:0.5rem; color:#64748b;}
+        .form-input,.form-select,.form-textarea{
+            padding:1rem;
+            border:2px solid var(--border);
+            border-radius:0.75rem;
+            font-size:1rem;
+            background:var(--card);
+            transition:border-color 0.2s;
+        }
+        .form-input:focus,.form-select:focus,.form-textarea:focus{
+            outline:none;
+            border-color:var(--primary);
+        }
+        .form-textarea{resize:vertical; min-height:120px;}
+        .form-actions{
+            padding:2rem;
+            display:flex;
+            justify-content:flex-end;
+            gap:1rem;
+            border-top:1px solid var(--border);
+            background:var(--bg);
+        }
+
+        .hidden{display:none;}
+    </style>
+</head>
+<body>
+<header>
+    <div class="header-top">
+        <div class="logo">Campus Connect</div>
+        <div class="header-actions">
+            <div class="user-info">
+                <span id="userRole">Admin</span> 
+                </div>
+            <div class="nav-tabs">
+                <div id="navList" class="nav-tab active">Events</div>
+                <div id="navCalendar" class="nav-tab">Calendar</div>
+                <div id="navAbout" class="nav-tab">About</div>
+            </div>
+            <button id="createEventBtn" class="btn btn-primary">New Event</button>
+            <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="main-layout">
+        
+        <main id="mainContent" class="hidden">
+            <div id="calendarView" class="hidden">
+                <div class="calendar-container">
+                    <div class="calendar-nav">
+                        <button class="btn btn-secondary" onclick="changeCalendarMonth(-1)">Prev</button>
+                        <div class="calendar-title" id="calendarTitle"></div>
+                        <button class="btn btn-secondary" onclick="changeCalendarMonth(1)">Next</button>
+                        </div>
+                    <div class="calendar-grid" id="calendarGrid"></div>
+                </div>
+                <div id="eventsForDay" class="hidden" style="margin-top:2rem;">
+                    <div class="search-filters">
+                        <h3 id="dailyEventsTitle" class="calendar-title" style="margin-bottom:1.5rem;">Events on Date</h3>
+                        <div id="dailyEventsList" class="events-grid"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aboutView" class="hidden">
+                <div class="search-filters">
+                    <h2 style="font-size:1.75rem;font-weight:800;margin-bottom:1.5rem;">About Campus Activities Hub</h2>
+                    <h3 style="font-size:1.25rem;font-weight:700;margin-bottom:0.75rem;color:var(--primary);">Our Aim: Centralized Event Discovery and Engagement</h3>
+                    <p style="line-height:1.6;margin-bottom:1.5rem;">
+                        The primary aim of the Campus Activities Hub is to solve the problem of fragmented student communication. We strive to create a single, easy-to-use platform where students can find all official, approved campus events—from academic contests and sports to cultural festivals and volunteer opportunities—without missing out due to scattered notices or email chains.
+                    </p>
+                    <h3 style="font-size:1.25rem;font-weight:700;margin-bottom:0.75rem;color:var(--primary);">How It's Useful for Students</h3>
+                    <ul style="list-style-type:disc; margin-left:1.5rem; line-height:1.6; margin-bottom:1.5rem;">
+                        <li style="margin-bottom:0.5rem;"><strong>Never Miss an Event:</strong> Easily filter and search events by category (Contests, Sports, Cultural) or the posting club, ensuring you find activities relevant to your interests.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>One-Click Registration & Planning:</strong> Every event card provides quick links for registration (if applicable) and a direct button to add the event to your personal Google Calendar.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>Calendar View:</strong> Visually plan your month with the built-in calendar, which highlights days with scheduled activities.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>Connect with Peers:</strong> The volunteer section allows students to post requests for teammates or crew members, fostering collaboration and team formation for activities like hackathons or sports.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>Stay Updated:</strong> The status badges (Live, Registration Open, Completed) provide instant clarity on the current state of any activity.</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+        <aside id="sidebar">
+            <div id="filtersContainer" class="search-filters">
+                <div class="filters-grid">
+                    <div class="filter-group">
+                        <label class="filter-label">Search Events</label>
+                        <input type="text" class="search-input" id="searchInput" placeholder="Title, description, club..."
+                               oninput="renderEvents()">
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Category</label>
+                        <select class="filter-select" id="categoryFilter" onchange="renderEvents()">
+                            <option value="">All Categories</option>
+                            <option value="Contests">Contests</option>
+                            <option value="Sports Events">Sports</option>
+                            <option value="Cultural Events">Cultural</option>
+                            <option value="AcademicClubs">Academic</option>
+                            <option value="General Notices">Notices</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Posted By</label>
+                        <select class="filter-select" id="clubFilter" onchange="renderEvents()">
+                            <option value="">All Clubs</option>
+                        </select>
+                    </div>
+                    <div class="filter-group" style="justify-content:flex-end;"> 
+                        <button class="btn btn-secondary" onclick="resetFilters()">Reset Filters</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="events-wrapper">
+                <div id="listView">
+                    <div id="eventsGrid" class="events-grid"></div>
+                </div>
+                
+                <div id="adminPostsBox" class="sidebar-card hidden">
+                    <h3 class="sidebar-title">Current Admin Posts</h3>
+                    <div id="adminPostsList"></div>
+                </div>
+            </div>
+            </aside>
+    </div>
+</div>
+
+<div id="eventModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="modal-title">Create New Event</div>
+            <button id="closeModal" style="background:none;border:none;color:white;font-size:2rem;cursor:pointer;line-height:1;">×</button>
+        </div>
+        
+        <div id="eventDetailsView" class="hidden" style="padding: 2rem;">
+            </div>
+        <form id="eventForm">
+            <div id="formGrid" class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Event Title</label>
+                    <input type="text" class="form-input" id="eventTitle" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Category</label>
+                    <select class="form-select" id="eventCategory" required onchange="toggleRegistrationFields()">
+                        <option value="Contests">Contests</option>
+                        <option value="Sports Events">Sports Events</option>
+                        <option value="Cultural Events">Cultural Events</option>
+                        <option value="AcademicClubs">AcademicClubs</option>
+                        <option value="General Notices">General Notices</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Sub-category</label>
+                    <input type="text" class="form-input" id="eventSubCategory">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Posted By</label>
+                    <select class="form-select" id="eventPostedBy" required>
+                        <option>Admin</option>
+                        <option>Faculty Moderator</option>
+                        <option>Sports Committee</option>
+                        <option>IT Department</option>  <option>Cultural Committee</option>
+                        <option>Art Society</option>  <option>Robotics Club</option>
+                        <option>Finance Forum</option>
+                        
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Venue</label>
+                    <input type="text" class="form-input" id="eventVenue">
+                </div>
+                
+                <div class="form-group" id="registrationStartGroup">
+                    <label class="form-label">Registration Start Time</label>
+                    <input type="datetime-local" class="form-input" id="eventRegistrationStart" required>
+                </div>
+                <div class="form-group" id="registrationEndGroup">
+                    <label class="form-label">Registration End Time</label>
+                    <input type="datetime-local" class="form-input" id="eventRegistrationEnd" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Event Start Time</label>
+                    <input type="datetime-local" class="form-input" id="eventStart" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Event End Time</label>
+                    <input type="datetime-local" class="form-input" id="eventEnd" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Registration Link (Optional)</label>
+                    <input type="url" class="form-input" id="eventRegistrationLink" placeholder="e.g., https://forms.gle/event-signup">
+                </div>
+                
+                <div class="form-group" style="grid-column:1 / -1;">
+                    <label class="form-label">Brief Summary</label>
+                    <textarea class="form-textarea" id="eventShortDescription" rows="5" required></textarea>
+                </div>
+                <div class="form-group" id="detailedDescriptionGroup" style="grid-column:1 / -1;">
+                    <label class="form-label">Comprehensive Event Description</label>
+                    <textarea class="form-textarea" id="eventDetailedDescription" rows="10"></textarea>
+                </div>
+                
+                <div class="form-group" style="grid-column:1 / -1;">
+                    <label class="form-label">Notification Settings</label>
+                    <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;justify-content:center;">
+                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                            <label>Notify before</label>
+                            <input type="number" class="form-input" id="notifyHours" value="2" min="1" max="24" style="width:80px;">
+                            <span>hours</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="cancelEvent">Cancel</button>
+                <button type="submit" class="btn btn-primary">Post Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+
+
+  let events = [];
+  let currentFilters = {};
+  let currentView = 'list';
+  let userRole = 'Admin';
+  let editingEventId = null;  
+
+  let currentCalendarDate = new Date();
+
+  function toLocalDateKey(d){
+    return [
+      d.getFullYear(),
+      String(d.getMonth()+1).padStart(2,'0'),
+      String(d.getDate()).padStart(2,'0')
+    ].join('-');
+  }
+
+  const longDateTimeOptions = {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  };
+  
+  const shortDateOptions = {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  };
+
+  async function init(){
+    window.addEventListener('beforeunload', () => {
+      if (unsubscribeEvents) unsubscribeEvents();
+    });
+
+    setupEventListeners();
+    await loadEvents();
+    renderFilters();
+    setDefaultFormDates();
+    toggleRegistrationFields(); 
+    switchView('list');
+    renderAdminPosts(); 
+  }
+
+  function setupEventListeners(){
+    document.getElementById('createEventBtn').onclick = showCreateEventModal;
+    document.getElementById('closeModal').onclick = hideEventModal;
+    document.getElementById('cancelEvent').onclick = hideEventModal;
+    document.getElementById('navList').onclick = () => switchView('list');
+    document.getElementById('navCalendar').onclick = () => switchView('calendar');
+    document.getElementById('navAbout').onclick = () => switchView('about');
+  }
+
+  function switchView(view){
+    currentView = view;
+    document.querySelectorAll('[id^="nav"]').forEach(nav => nav.classList.remove('active'));
+    document.getElementById('nav' + view.charAt(0).toUpperCase() + view.slice(1)).classList.add('active');
+
+    // 🔥 MODIFIED LOGIC: Fully toggle between Main and Sidebar
+    if (view === 'list') {
+        // Show Sidebar (Events + Admin), Hide Main (Calendar/About)
+        document.getElementById('sidebar').classList.remove('hidden');
+        document.getElementById('mainContent').classList.add('hidden');
+        
+        // Ensure Admin Box is visible in List view
+        document.getElementById('adminPostsBox').classList.remove('hidden');
+    } else {
+        // Show Main, Hide Sidebar
+        document.getElementById('sidebar').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+
+        // Toggle internal Main views
+        document.getElementById('calendarView').classList.toggle('hidden', view !== 'calendar');
+        document.getElementById('aboutView').classList.toggle('hidden', view !== 'about');
+    }
+
+    if(view === 'calendar') renderCalendar();
+  }
+
+let unsubscribeEvents; 
+
+async function loadEvents(){
+    try {
+        const eventsRef = db.collection('events').where('approved', '==', true);
+
+        // REAL TIME LISTENER
+        eventsRef.onSnapshot(snapshot => {
+            events = [];
+
+            snapshot.forEach(doc => {
+                const data = doc.data();
+                events.push({
+                    id: doc.id,
+                    title: data.title,
+                    category: data.category,
+                    subCategory: data.subCategory,
+                    postedBy: data.postedBy,
+                    venue: data.venue,
+                    registrationStart: data.registrationStart,
+                    registrationEnd: data.registrationEnd,
+                    start: data.start,
+                    end: data.end,
+                    registrationLink: data.registrationLink,
+                    shortDescription: data.shortDescription || "",
+                    detailedDescription: data.detailedDescription || "", // Ensure this is included
+                    approved: data.approved,
+                    postedDate: data.postedDate
+                });
+            });
+
+            // Sort events (Newest first)
+            events.sort((a,b)=>new Date(b.start)-new Date(a.start));
+
+            console.log("Student page synced:", events.length);
+
+            renderEvents();
+            renderFilters();
+            if (currentView === 'calendar') renderCalendar();
+        });
+
+    } catch (error) {
+        console.error("Loading error:", error);
+        alert("Failed to load events");
+    }
+}
+
+  function getEventStatus(event) {
+      const now = Date.now();
+      const regStart = new Date(event.registrationStart).getTime();
+      const regEnd = new Date(event.registrationEnd).getTime();
+      const start = new Date(event.start).getTime();
+      const end = new Date(event.end).getTime();
+
+      if (!event.approved) {
+          return { text: 'ADMIN_HIDDEN', class: 'hidden' }; 
+      }
+      
+      if (now > end) {
+          return { text: 'Completed', class: 'status-secondary' };
+      }
+      
+      if (now >= start && now <= end) {
+          return { text: 'LIVE NOW', class: 'status-approved' };
+      }
+      
+      if (now > regEnd && now < start) {
+          return { text: 'Registration Closed', class: 'status-warning' }; 
+      }
+      
+      if (now >= regStart && now <= regEnd) {
+         return { text: 'REGISTRATION LIVE', class: 'status-success-reg' }; 
+      }
+
+      if (now < regStart) {
+         return { text: 'Upcoming', class: 'status-primary-upcoming' };
+      }
+
+      return { text: 'Info', class: 'status-secondary' };
+  }
+
+  async function handleCreateEvent(e) {
+    e.preventDefault();
+    const form = e.target;
+    const isNotice = form.eventCategory.value === 'General Notices';
+
+    const registrationStartValue = isNotice ? new Date(0).toISOString().slice(0, 16) : form.eventRegistrationStart.value;
+    const registrationEndValue = isNotice ? new Date(0).toISOString().slice(0, 16) : form.eventRegistrationEnd.value;
+
+    const eventData = {
+        title: form.eventTitle.value,
+        category: form.eventCategory.value,
+        subCategory: form.eventSubCategory.value || '',
+        postedBy: form.eventPostedBy.value || 'Admin',
+        venue: form.eventVenue.value || 'TBD',
+        registrationStart: registrationStartValue, 
+        registrationEnd: registrationEndValue,     
+        start: form.eventStart.value,
+        end: form.eventEnd.value,
+        registrationLink: form.eventRegistrationLink.value.trim() || '',
+        shortDescription: form.eventShortDescription.value,
+        detailedDescription: form.eventDetailedDescription.value || '',
+        approved: true,
+        postedDate: new Date().toISOString()
+    };
+    try {
+        await db.collection('events').add(eventData);
+        alert('✅ Event CREATED!');
+        hideEventModal(); 
+    } catch (error) {
+        console.error('Create Error:', error);
+        alert('Error: ' + error.message);
+    }
+}
+
+ async function deleteEvent(id) {
+  if (!confirm('Delete this event permanently?')) return;
+  try {
+    await db.collection('events').doc(id).delete();
+    console.log('Event deleted from Firestore');
+  } catch (error) {
+    alert('Delete failed: ' + error.message);
+  }
+}
+
+async function editEvent(eventId) {
+    console.log('🔄 Editing event ID:', eventId);
+    const event = events.find(e => e.id === eventId);
+    if (!event) {
+        alert('Event not found!');
+        return;
+    }
+    
+    // 🔥 FIX: This ensures the modal is correctly reset from 'view' state to 'create/edit' form state
+    resetModalToCreateState();
+    
+    populateEditForm(event, eventId);
+    document.getElementById('eventModal').classList.remove('hidden');
+}
+
+function populateEditForm(event, eventId) {
+    document.getElementById('eventTitle').value = event.title || '';
+    document.getElementById('eventCategory').value = event.category || '';
+    document.getElementById('eventSubCategory').value = event.subCategory || '';
+    document.getElementById('eventPostedBy').value = event.postedBy || 'Admin';
+    document.getElementById('eventVenue').value = event.venue || '';
+    
+    // Populate datetime-local inputs, handling potential null/empty values
+    document.getElementById('eventRegistrationStart').value = event.registrationStart || '';
+    document.getElementById('eventRegistrationEnd').value = event.registrationEnd || '';
+    document.getElementById('eventStart').value = event.start || '';
+    document.getElementById('eventEnd').value = event.end || '';
+    
+    document.getElementById('eventRegistrationLink').value = event.registrationLink || '';
+    document.getElementById('eventShortDescription').value = event.shortDescription || '';
+    document.getElementById('eventDetailedDescription').value = event.detailedDescription || '';
+
+    toggleRegistrationFields();
+
+    document.querySelector('#eventModal .modal-title').textContent = `Edit Event: ${event.title}`;
+    
+    window.currentEditingId = eventId;
+    
+    const primaryBtn = document.querySelector('#eventModal .btn-primary');
+    primaryBtn.textContent = 'Update Event';
+    primaryBtn.type = 'submit';
+    
+    // Set the form handler to the edit function
+    document.getElementById('eventForm').onsubmit = (e) => handleEditEvent(e, eventId);
+}
+
+async function handleEditEvent(e, eventId) {
+    e.preventDefault();
+    console.log('🔄 Saving edit for ID:', eventId);
+    
+    const form = e.target;
+    const isNotice = form.eventCategory.value === 'General Notices';
+
+    const registrationStartValue = isNotice ? new Date(0).toISOString().slice(0, 16) : form.eventRegistrationStart.value;
+    const registrationEndValue = isNotice ? new Date(0).toISOString().slice(0, 16) : form.eventRegistrationEnd.value;
+
+    const updatedData = {
+        title: form.eventTitle.value,
+        category: form.eventCategory.value,
+        subCategory: form.eventSubCategory.value || '',
+        postedBy: form.eventPostedBy.value || 'Admin',
+        venue: form.eventVenue.value || 'TBD',
+        registrationStart: registrationStartValue,
+        registrationEnd: registrationEndValue,
+        start: form.eventStart.value,
+        end: form.eventEnd.value,
+        registrationLink: form.eventRegistrationLink.value.trim() || '',
+        shortDescription: form.eventShortDescription.value,
+        detailedDescription: form.eventDetailedDescription.value || '',
+        approved: true,
+        postedDate: new Date().toISOString()
+    };
+
+    try {
+        await db.collection('events').doc(eventId).update(updatedData);
+        alert('✅ Event UPDATED successfully!');
+        hideEventModal();
+    } catch (error) {
+        console.error('❌ Update Error:', error);
+        alert('Update Error: ' + error.message);
+    }
+}
+
+  function renderEvents(){
+    const filtered = applyFilters(events);
+    const container = document.getElementById('eventsGrid');
+    if(filtered.length===0){
+      container.innerHTML = `
+        <div style="text-align:center;padding:4rem;color:#64748b;">
+          <div style="font-size:4rem;margin-bottom:1rem;">📭</div>
+          <h3>No events found</h3>
+          <p>Try adjusting your filters</p>
+        </div>
+      `;
+      return;
+    }
+    container.innerHTML = filtered.map(createEventCard).join('');
+    
+    if (currentView === 'list') {
+        renderAdminPosts(); 
+    }
+  }
+
+  function renderAdminPosts() {
+    const adminPostsList = document.getElementById('adminPostsList');
+    
+    const currentAdminEvents = events.filter(e => {
+        if (e.postedBy !== 'Admin') return false;
+        
+        const status = getEventStatus(e);
+        return status.text !== 'Completed' && status.text !== 'ADMIN_HIDDEN'; 
+    }).slice(0, 5); 
+
+    if (currentAdminEvents.length === 0) {
+        adminPostsList.innerHTML = `<p style="font-size:0.875rem; color:#94a3b8; text-align:center; padding:1rem;">No current Admin posts found.</p>`;
+        return;
+    }
+
+    const html = currentAdminEvents.map(event => {
+        const status = getEventStatus(event);
+        const statusText = status.text.replace('REGISTRATION LIVE', 'Reg Live');
+        const statusBadge = `<span class="status-badge ${status.class}" style="margin-right:0.5rem; display:inline-block;">${statusText}</span>`;
+        
+        return `
+            <li class="post-item" onclick="viewEventDetails('${event.id}')" style="cursor:pointer;">
+                <div class="post-title">${event.title}</div>
+                <div class="post-meta">
+                    ${statusBadge}
+                    <span>Start: ${formatDateOnly(event.start)}</span>
+                </div>
+            </li>
+        `;
+    }).join('');
+
+    adminPostsList.innerHTML = `<ul class="post-list">${html}</ul>`;
+  }
+
+  function formatDateTimeLocal(iso){
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, longDateTimeOptions);
+  }
+  
+  function formatDateOnly(iso){
+    if (!iso) return 'N/A';
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, shortDateOptions);
+  }
+
+  function createEventCard(event) {
+    const badgeClass = event.category === 'Contests' ? 'badge-contests' : 
+                      event.category === 'Sports Events' ? 'badge-sports' : 'badge-cultural';
+    const status = getEventStatus(event);
+    const statusBadgeHtml = status.text !== 'ADMINHIDDEN' ? 
+        `<div class="status-badge ${status.class}">${status.text}</div>` : '';
+
+    const canEdit = userRole === 'Admin' || event.postedBy === userRole;
+    const editButton = canEdit ? `<button onclick="editEvent('${event.id}')" class="btn btn-primary">Edit</button>` : '';
+
+    return `
+        <div class="event-card">
+            <div class="event-header">
+                <div style="flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+                        <div class="event-badge ${badgeClass}">${event.category}</div>
+                        ${statusBadgeHtml}
+                    </div>
+                    <h2 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem; color: var(--text);">${event.title}</h2>
+                    <div style="font-size: 1rem; color: #64748b; margin-bottom: 1rem;">
+                        ${event.postedBy}${event.subCategory ? ' - ' + event.subCategory : ''} • Posted on ${formatDateOnly(event.postedDate)}
+                    </div>
+                    <p style="line-height: 1.6; color: var(--text); margin-bottom: 1rem; overflow: hidden; text-overflow: ellipsis; max-height: 4.8em;">
+                        ${event.shortDescription}
+                    </p>
+                    <div style="display: flex; gap: 1rem; font-size: 0.875rem; color: #64748b; flex-wrap: wrap;">
+                        <span>Venue: ${event.venue || 'TBD'}</span>
+                        <span>Start: ${formatDateTimeLocal(event.start)}</span>
+                    </div>
+                </div>
+            </div>
+           <div class="event-actions">
+    <button onclick="viewEventDetails('${event.id}')" class="btn btn-secondary">About</button>
+    ${(userRole === 'Admin' || event.postedBy === userRole) ? `<button onclick="editEvent('${event.id}')" class="btn btn-primary">Edit</button>` : ''}
+    ${userRole === 'Admin' ? `<button onclick="deleteEvent('${event.id}')" class="btn btn-danger">Delete</button>` : ''}
+</div>
+        </div>
+    `;
+}
+
+function renderFilters() {
+    const clubFilter = document.getElementById('clubFilter');
+
+    const fixedClubs = [
+        "Admin",
+        "Faculty Moderator",
+        "Sports Committee",
+        "Cultural Club",
+        "Art Society",
+        "IT Department",
+        "Robotics Club",
+        "Finance Forum"
+    ];
+
+    const dynamicClubs = [...new Set(events.map(e => e.postedBy))];
+    const allClubs = [...new Set([...fixedClubs, ...dynamicClubs])];
+
+    let html = `<option value="">All Clubs</option>`;
+    html += allClubs.map(c => `<option value="${c}">${c}</option>`).join('');
+
+    clubFilter.innerHTML = html;
+}
+
+
+  function getEventsForMonth(date){
+    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1).getTime();
+    const endOfMonth   = new Date(date.getFullYear(), date.getMonth()+1, 0, 23,59,59).getTime();
+    const approvedEvents = events.filter(e=>e.approved);
+    const eventsByDay = {};
+    approvedEvents.forEach(ev=>{
+      const eventStart = new Date(ev.start);
+      const t = eventStart.getTime();
+      if(t >= startOfMonth && t <= endOfMonth){
+        const key = toLocalDateKey(eventStart);
+        if(!eventsByDay[key]) eventsByDay[key] = [];
+        eventsByDay[key].push(ev);
+      }
+    });
+    return eventsByDay;
+  }
+
+  function renderCalendar(){
+    const calendarGrid = document.getElementById('calendarGrid');
+    const calendarTitle = document.getElementById('calendarTitle');
+    const now = new Date();
+    calendarTitle.textContent = currentCalendarDate.toLocaleString('en-GB',{ month:'long', year:'numeric' });
+    const todayKey = toLocalDateKey(now);
+
+    const startDay = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), 1).getDay();
+    const daysInMonth = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth()+1, 0).getDate();
+    const eventsByDay = getEventsForMonth(currentCalendarDate);
+
+    const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    let html = dayNames.map(d=>`<div class="calendar-header">${d}</div>`).join('');
+
+    for(let i=0;i<startDay;i++){
+      html += '<div class="calendar-day inactive"></div>';
+    }
+
+    for(let day=1; day<=daysInMonth; day++){
+      const dayDate = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), day);
+      const key = toLocalDateKey(dayDate);
+      const dayEvents = eventsByDay[key] || [];
+      const isToday = key === todayKey;
+      let eventsHtml = '';
+      if(dayEvents.length>0){
+        eventsHtml = '<div class="day-events">';
+        dayEvents.slice(0,3).forEach(ev => { eventsHtml += `<span>${ev.title}</span>`; });
+        if(dayEvents.length>3){
+          eventsHtml += `<span>...${dayEvents.length-3} more</span>`;
+        }
+        eventsHtml += '</div>';
+      }
+      html += `
+        <div class="calendar-day ${isToday ? 'today' : ''} ${dayEvents.length ? 'has-events' : ''}"
+             onclick="showDailyEvents('${key}')">
+          <div class="day-number">${day}</div>
+          ${eventsHtml}
+        </div>`;
+    }
+    calendarGrid.innerHTML = html;
+    document.getElementById('eventsForDay').classList.add('hidden');
+  }
+
+  function changeCalendarMonth(offset){
+    currentCalendarDate.setMonth(currentCalendarDate.getMonth()+offset);
+    renderCalendar();
+  }
+
+  function showDailyEvents(dateKey){
+    const container = document.getElementById('eventsForDay');
+    const list = document.getElementById('dailyEventsList');
+    const titleEl = document.getElementById('dailyEventsTitle');
+
+    const [y,m,d] = dateKey.split('-').map(Number);
+    const selected = new Date(y, m-1, d);
+    titleEl.textContent = selected.toLocaleDateString('en-GB', {
+      day:'numeric',
+      month:'long',
+      year:'numeric'
+    });
+
+    const dayEvents = events
+      .filter(e=>e.approved && toLocalDateKey(new Date(e.start))===dateKey)
+      .sort((a,b)=>new Date(a.start)-new Date(b.start));
+
+    if(dayEvents.length===0){
+      list.innerHTML = `<div style="text-align:center;padding:2rem;color:#64748b;">
+                          <h3>No events scheduled for this day.</h3>
+                        </div>`;
+    }else{
+      list.innerHTML = dayEvents.map(createEventCard).join('');
+    }
+    container.classList.remove('hidden');
+    container.scrollIntoView({behavior:'smooth'});
+  }
+
+  function updateFilters(){
+    currentFilters = {
+      search:document.getElementById('searchInput').value || '',
+      category:document.getElementById('categoryFilter').value || '',
+      club:document.getElementById('clubFilter').value || '',
+    };
+  }
+
+  function applyFilters(list){
+    updateFilters();
+    return list.filter(ev=>{
+      const s = currentFilters.search.toLowerCase();
+      const matchesSearch = !s ||
+        ev.title.toLowerCase().includes(s) ||
+        (ev.shortDescription || '').toLowerCase().includes(s) ||
+        (ev.detailedDescription || '').toLowerCase().includes(s) ||
+        ev.postedBy.toLowerCase().includes(s);
+      const matchesCategory = !currentFilters.category || ev.category===currentFilters.category;
+      const matchesClub = !currentFilters.club || ev.postedBy===currentFilters.club;
+      
+      return matchesSearch && matchesCategory && matchesClub; 
+    });
+  }
+  
+  function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('categoryFilter').value = '';
+      document.getElementById('clubFilter').value = '';
+      renderEvents();
+      document.getElementById('filtersContainer').scrollIntoView({behavior:'smooth'});
+  }
+  
+  function setDefaultFormDates(){
+    const now = new Date();
+    const tomorrow = new Date(now.getTime()+24*60*60*1000);
+    const dayAfter = new Date(now.getTime()+2*24*60*60*1000);
+    const dayBefore = new Date(now.getTime()-24*60*60*1000);
+    
+    const fmt = d=>{
+      const y=d.getFullYear();
+      const m=String(d.getMonth()+1).padStart(2,'0');
+      const da=String(d.getDate()).padStart(2,'0');
+      const h=String(d.getHours()).padStart(2,'0');
+      const mi=String(d.getMinutes()).padStart(2,'0');
+      return `${y}-${m}-${da}T${h}:${mi}`;
+    };
+
+    document.getElementById('eventRegistrationStart').value = fmt(dayBefore); 
+    document.getElementById('eventRegistrationEnd').value = fmt(tomorrow); 
+    document.getElementById('eventStart').value = fmt(dayAfter); 
+    document.getElementById('eventEnd').value = fmt(new Date(dayAfter.getTime() + 4*60*60*1000)); 
+  }
+
+  function toggleRegistrationFields() {
+    const categorySelect = document.getElementById('eventCategory');
+    const startGroup = document.getElementById('registrationStartGroup');
+    const endGroup = document.getElementById('registrationEndGroup');
+    const detailedDescGroup = document.getElementById('detailedDescriptionGroup'); 
+
+    const isNotice = categorySelect.value === 'General Notices';
+
+    if (isNotice) {
+        startGroup.classList.add('hidden');
+        endGroup.classList.add('hidden');
+        detailedDescGroup.classList.add('hidden');
+
+        document.getElementById('eventRegistrationStart').required = false;
+        document.getElementById('eventRegistrationEnd').required = false;
+        document.getElementById('eventDetailedDescription').required = false;
+
+    } else {
+        startGroup.classList.remove('hidden');
+        endGroup.classList.remove('hidden');
+        detailedDescGroup.classList.remove('hidden');
+
+        document.getElementById('eventRegistrationStart').required = true;
+        document.getElementById('eventRegistrationEnd').required = true;
+        document.getElementById('eventDetailedDescription').required = false;
+    }
+}
+
+
+  function resetModalToCreateState() {
+    document.querySelectorAll('#eventForm input, #eventForm select, #eventForm textarea').forEach(el => el.disabled = false);
+    document.getElementById('eventForm').reset();
+    setDefaultFormDates();
+    toggleRegistrationFields(); 
+
+    // Ensure the form is visible and details are hidden
+    document.getElementById('formGrid').classList.remove('hidden');
+    document.getElementById('eventDetailsView').classList.add('hidden');
+
+    document.querySelector('#eventModal .modal-title').textContent = 'Create New Event';
+    document.getElementById('eventForm').onsubmit = handleCreateEvent;
+    document.getElementById('cancelEvent').classList.remove('hidden');
+
+    const primaryBtn = document.querySelector('#eventModal .btn-primary');
+    primaryBtn.textContent = 'Post Event';
+    primaryBtn.type = 'submit';
+    primaryBtn.onclick = null;
+  }
+
+ function hideEventModal() {
+    document.getElementById('eventModal').classList.add('hidden');
+    editingEventId = null;  
+    document.getElementById('eventForm').reset();
+    setDefaultFormDates();
+    toggleRegistrationFields(); 
+    document.querySelector('#eventModal .modal-title').textContent = 'Create New Event';
+    document.querySelector('#eventModal .btn-primary').textContent = 'Post Event';
+    document.getElementById('eventForm').onsubmit = handleCreateEvent; 
+}
+
+
+  function showCreateEventModal() {
+    resetModalToCreateState();
+    document.getElementById('eventModal').classList.remove('hidden');
+  }
+
+  function viewEventDetails(id) {
+    const event = events.find(e => e.id === id);
+    if (!event) return;
+
+    resetModalToCreateState(); 
+
+    // Switch to details view
+    document.getElementById('formGrid').classList.add('hidden');
+    document.getElementById('eventDetailsView').classList.remove('hidden');
+    
+    const status = getEventStatus(event);
+    const viewContainer = document.getElementById('eventDetailsView');
+    
+    const statusBadgeHtml = status.text !== 'ADMIN_HIDDEN' 
+        ? `<div class="status-badge ${status.class}">${status.text}</div>` 
+        : '';
+
+    const isNotice = event.category === 'General Notices';
+    
+    const registrationDetailsHtml = isNotice ? '' : `
+            <p><strong>Registration Start:</strong> ${formatDateTimeLocal(event.registrationStart)}</p>
+            <p><strong>Registration End:</strong> ${formatDateTimeLocal(event.registrationEnd)}</p>
+            ${event.registrationLink && event.registrationLink.trim() !== '' ? `<p style="grid-column:1 / -1;"><strong>Registration Link:</strong> <a href="${event.registrationLink}" target="_blank" style="color:var(--primary);text-decoration:underline;">Click Here to Register</a></p>` : ''}
+    `;
+
+    const detailedDescriptionBlock = isNotice ? '' : `
+        <h3 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem;margin-bottom:0.5rem;border-bottom:2px solid var(--border);">Comprehensive Event Description</h3>
+        <p style="white-space:pre-wrap; margin-bottom:1.5rem;">${event.detailedDescription || 'No detailed description provided.'}</p>
+    `;
+
+
+    viewContainer.innerHTML = `
+        <h2 style="font-size:1.75rem;font-weight:800;margin-bottom:0.75rem;">${event.title}</h2>
+        <div style="margin-bottom:1.5rem; display:flex; gap:1rem; align-items:center; flex-wrap:wrap;">
+            ${statusBadgeHtml}
+            <span style="font-weight:600; color:#4b5563;">Category: ${event.category} (${event.subCategory || 'General'})</span>
+            <span style="font-weight:600; color:#4b5563;">Posted By: ${event.postedBy}</span>
+        </div>
+        
+        <h3 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem;margin-bottom:0.5rem;border-bottom:2px solid var(--border);">Key Details</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:1.5rem; font-size:1rem;">
+            <p><strong>Venue:</strong> ${event.venue || 'To be Determined'}</p>
+            <p><strong>Event Start:</strong> ${formatDateTimeLocal(event.start)}</p>
+            <p><strong>Event End:</strong> ${formatDateTimeLocal(event.end)}</p>
+            <p><strong>Posted Date:</strong> ${formatDateOnly(event.postedDate)}</p>
+            
+            ${registrationDetailsHtml}
+        </div>
+
+        <h3 style="font-size:1.25rem;font-weight:700;margin-top:0.5rem;margin-bottom:0.5rem;border-bottom:2px solid var(--border);">Brief Summary</h3>
+        <p style="white-space:pre-wrap; margin-bottom:1.5rem;">${event.shortDescription || 'No brief summary provided.'}</p>
+        
+        ${detailedDescriptionBlock} `;
+
+    document.querySelector('#eventModal .modal-title').textContent = `Official Event Details: ${event.title}`;
+
+    document.getElementById('cancelEvent').classList.add('hidden');
+    const primaryBtn = document.querySelector('#eventModal .btn-primary');
+    primaryBtn.textContent = 'Close';
+    primaryBtn.type = 'button'; 
+    primaryBtn.onclick = hideEventModal;
+    
+    document.getElementById('eventForm').onsubmit = (e) => { e.preventDefault(); hideEventModal(); };
+
+    document.getElementById('eventModal').classList.remove('hidden');
+  }
+
+  init();
+
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      try {
+        await auth.signOut();
+        sessionStorage.clear();
+        window.location.href = 'login.html';
+      } catch (err) {
+        alert('Error logging out: ' + err.message);
+        console.error(err);
+      }
+    });
+  }
+</script>
+</body>
+</html>
+```

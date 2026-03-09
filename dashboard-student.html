@@ -1,0 +1,1366 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Activities Hub</title>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --success: #059669;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card: #fff;
+            --border: #e2e8f0;
+            --text: #1e293b;
+            --light-text: #64748b; /* Added for subtle text */
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:var(--bg);
+            color:var(--text);
+        }
+        .container {
+            max-width:1400px;
+            margin:0 auto;
+            padding:1.5rem;
+        }
+        header {
+            background:var(--card);
+            box-shadow:0 2px 10px rgba(0,0,0,0.1);
+            position:sticky;
+            top:0;
+            z-index:100;
+        }
+        .header-top {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            padding:1rem;
+        }
+        .logo {
+            font-size:1.75rem;
+            font-weight:800;
+            background:linear-gradient(135deg,var(--primary),#7c3aed);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+        }
+        .header-actions { display:flex; gap:1rem; align-items:center; }
+        .user-info { 
+            display:flex; 
+            align-items:center; 
+            gap:0.5rem; 
+            font-weight:500;
+            padding-right: 0.5rem; 
+        }
+        .nav-tabs { display:flex; gap:0.25rem; background:var(--border); border-radius:9999px; padding:0.25rem; }
+        .nav-tab {
+            padding:0.75rem 1.5rem;
+            border-radius:9999px;
+            font-weight:600;
+            cursor:pointer;
+            transition:all 0.2s;
+        }
+        .nav-tab.active { background:var(--primary); color:#fff; }
+        .btn {
+            padding:0.625rem 1.25rem;
+            border:none;
+            border-radius:0.5rem;
+            font-weight:600;
+            cursor:pointer;
+            transition:all 0.2s;
+        }
+        .btn-primary { background:var(--primary); color:#fff; }
+        .btn-secondary { background:#e5e7eb; color:#111827; }
+        .btn-danger { background:var(--danger); color:#fff; } /* Added danger button style for delete */
+
+        .main-layout {
+            display:grid;
+            grid-template-columns:1fr 320px;
+            gap:2rem;
+            margin-top:2rem;
+        }
+        @media (max-width:1024px){
+            .main-layout { grid-template-columns:1fr; gap:1.5rem; }
+        }
+
+        .search-filters {
+            background:var(--card);
+            padding:1.75rem;
+            border-radius:1rem;
+            box-shadow:0 4px 20px rgba(0,0,0,0.08);
+            margin-bottom:2rem;
+        }
+        .filters-grid {
+            display:grid;
+            /* Changed to 2.5fr 1fr 1fr 0.5fr to accommodate the new button */
+            grid-template-columns: 2.5fr 1fr 1fr 0.5fr; 
+            gap:1.25rem;
+            align-items:end;
+        }
+        @media (max-width: 1000px) {
+            /* Adjust grid for smaller screens to ensure it doesn't look squished */
+            .filters-grid {
+                grid-template-columns: 1.5fr 1fr 1fr;
+            }
+            .filters-grid > .filter-group:last-child {
+                grid-column: span 3; /* Make the reset button span full width if needed */
+            }
+        }
+        @media (max-width:768px){
+            .filters-grid{grid-template-columns:1fr; gap:1rem;}
+            .search-input,.filter-select{height:52px;}
+        }
+
+        .filter-group { display:flex; flex-direction:column; gap:0.5rem; min-width:0; }
+        .filter-label {
+            font-size:0.875rem;
+            font-weight:600;
+            color:#64748b;
+            text-transform:uppercase;
+            letter-spacing:0.05em;
+        }
+        .search-input,
+        .filter-select {
+            padding:1rem 1.25rem;
+            border:2px solid var(--border);
+            border-radius:0.875rem;
+            font-size:1rem;
+            height:56px;
+            width:100%;
+            background:var(--card);
+            transition:border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input:focus,
+        .filter-select:focus {
+            outline:none;
+            border-color:var(--primary);
+            box-shadow:0 0 0 3px rgba(79,70,229,0.1);
+        }
+        
+        .events-grid{display:grid; gap:1.5rem;}
+        .event-card{
+            background:var(--card);
+            border-radius:1rem;
+            padding:1.75rem;
+            box-shadow:0 8px 32px rgba(0,0,0,0.08);
+            border:1px solid var(--border);
+            transition:transform 0.2s, box-shadow 0.2s;
+        }
+        .event-card:hover{transform:translateY(-4px); box-shadow:0 20px 40px rgba(0,0,0,0.12);}
+        .event-header{display:flex; justify-content:space-between; align-items:flex-start; gap:1.5rem; margin-bottom:1rem;}
+        .event-badge{
+            display:inline-flex;
+            align-items:center;
+            gap:0.5rem;
+            padding:0.5rem 1rem;
+            border-radius:9999px;
+            font-size:0.875rem;
+            font-weight:600;
+        }
+        .badge-contests{background:linear-gradient(135deg,#ef4444,#f59e0b); color:#fff;}
+        .badge-sports{background:linear-gradient(135deg,#10b981,#34d399); color:#fff;}
+        .badge-cultural{background:linear-gradient(135deg,#8b5cf6,#c084fc); color:#fff;}
+        .status-badge{
+            padding:0.25rem 0.75rem;
+            border-radius:9999px;
+            font-size:0.75rem;
+            font-weight:600;
+        }
+        .status-live { background: #facc15; color: #a16207; } 
+        .status-completed { background: #e5e7eb; color: #6b7280; } 
+        .status-reg-live { background: #dcfce7; color: #16a34a; } 
+        .status-reg-closed { background: #fecaca; color: #dc2626; } 
+        .status-upcoming { background: #bfdbfe; color: #1d4ed8; } 
+        
+        .event-actions{
+            display:flex; 
+            gap:0.75rem; 
+            align-items:flex-end;
+            justify-content:flex-end; 
+        }
+        .event-actions .btn {
+            width: 100%; 
+        }
+        @media (min-width: 600px) {
+            .event-actions .btn {
+                width: auto; 
+            }
+        }
+        @media (max-width: 600px) {
+            .event-actions { flex-direction: column; }
+        }
+
+
+        .calendar-container{
+            background:var(--card);
+            padding:1.75rem;
+            border-radius:1rem;
+            box-shadow:0 4px 20px rgba(0,0,0,0.08);
+        }
+        .calendar-nav{
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:1.5rem;
+            flex-wrap:wrap;
+            gap:0.5rem;
+        }
+        .calendar-title{font-size:1.5rem; font-weight:800; color:var(--text);}
+        .calendar-grid{
+            display:grid;
+            grid-template-columns:repeat(7,1fr);
+            gap:0.1rem;
+        }
+        .calendar-header{
+            font-weight:700;
+            text-align:center;
+            padding:1rem;
+            font-size:0.875rem;
+            color:#64748b;
+            text-transform:uppercase;
+            letter-spacing:0.05em;
+        }
+        .calendar-day{
+            padding:0.5rem;
+            border-radius:0.75rem;
+            border:2px solid transparent;
+            cursor:pointer;
+            transition:all 0.2s;
+            text-align:center;
+            min-height:100px;
+            position:relative;
+        }
+        .calendar-day:hover{border-color:var(--primary);}
+        .calendar-day.inactive{color:#ccc; cursor:default;}
+        .calendar-day.today{border-color:var(--success); background:#e0f7e9;}
+        .calendar-day.has-events{background:#eff6ff; border-color:#93c5fd;}
+        .calendar-day.has-events:hover{background:#dbeafe;}
+        .day-number{font-size:1.25rem; font-weight:700;}
+        .day-events{font-size:0.75rem; margin-top:0.25rem; line-height:1.2; max-height:4rem; overflow:hidden; text-overflow:ellipsis; color:var(--primary);}
+        /* Updated CSS to ensure event titles wrap */
+        .day-events span{display:block; overflow:hidden; text-overflow:ellipsis; padding:0.1rem 0; word-break: break-word;} 
+
+        .sidebar-card{
+            background:var(--card);
+            padding:1.75rem;
+            border-radius:1rem;
+            box-shadow:0 4px 20px rgba(0,0,0,0.08);
+            margin-bottom:1.5rem;
+        }
+        .sidebar-title{
+            display:flex;
+            align-items:center;
+            gap:0.75rem;
+            font-size:1.125rem;
+            font-weight:800;
+            margin-bottom:1.5rem;
+            color:var(--text);
+        }
+        .volunteer-form-group{
+            display:flex;
+            flex-direction:column;
+            gap:0.4rem;
+            margin-bottom:0.8rem;
+        }
+        .vol-label{
+            font-size:0.8rem;
+            font-weight:600;
+            color:#64748b;
+        }
+        .vol-input,.vol-textarea{
+            padding:0.7rem 0.9rem;
+            border-radius:0.6rem;
+            border:1px solid var(--border);
+            font-size:0.9rem;
+            width:100%;
+        }
+        .vol-textarea{
+            min-height:80px;
+            resize:vertical;
+        }
+        .volunteer-list-empty{
+            font-size:0.85rem;
+            color:#6b7280;
+            text-align:center;
+            padding-top:0.5rem;
+        }
+        .vol-post{
+            border:1px solid var(--border);
+            border-radius:0.75rem;
+            padding:0.75rem 0.85rem;
+            margin-bottom:0.65rem;
+            font-size:0.85rem;
+            /* Added styles for layout to fit delete button */
+            display: flex; 
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .vol-post-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+        .vol-post-title{
+            font-weight:700;
+            margin-bottom:0.2rem;
+        }
+        .vol-post-meta{
+            font-size:0.8rem;
+            color:#64748b;
+            margin-bottom:0.2rem;
+        }
+        .vol-post a{
+            color:var(--primary);
+            font-size:0.8rem;
+            text-decoration:none;
+        }
+
+        @media (max-width:768px){
+            .container{padding:1rem;}
+            .header-top{flex-direction:column; gap:1rem; text-align:center;}
+            .main-layout{grid-template-columns:1fr; gap:1rem;}
+            .event-header{flex-direction:column; align-items:flex-start; gap:1rem;}
+        }
+
+        /* GUARANTEED CLOSING FIX: Added !important to the hidden class */
+        .hidden{display:none !important;} 
+
+        /* MODAL STYLES */
+        .modal {
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background-color: var(--card);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            width: 90%;
+            max-width: 500px;
+            transform: translateY(-50px);
+            transition: transform 0.3s ease;
+        }
+
+        .modal.visible .modal-content {
+            transform: translateY(0);
+        }
+
+        /* Styles for the new Event Details Modal */
+        .event-details-modal-content {
+            max-width: 650px; /* Slightly wider for event details */
+        }
+        .event-details-title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        .event-details-info {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem 1.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+        }
+        .event-details-info-item {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .event-details-info-item span {
+            display: block;
+            font-weight: 400;
+            color: var(--light-text);
+            margin-top: 0.25rem;
+        }
+        .event-details-description {
+            line-height: 1.7;
+            margin-bottom: 1.5rem;
+            white-space: pre-wrap; /* To handle \n line breaks from JS */
+        }
+
+    </style>
+</head>
+<body>
+<header>
+    <div class="header-top">
+        <div class="logo">Campus Hub</div>
+        <div class="header-actions">
+            <div class="user-info">
+                <span id="userRole">Student</span>
+            </div>
+            <div class="nav-tabs">
+                <div id="navList" class="nav-tab active">Events</div>
+                <div id="navCalendar" class="nav-tab">Calendar</div>
+                <div id="navAbout" class="nav-tab">About</div>
+            </div>
+            <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="main-layout">
+        <main>
+            <div id="filtersContainer" class="search-filters">
+                <div class="filters-grid">
+                    <div class="filter-group">
+                        <label class="filter-label">Search Events</label>
+                        <input type="text" class="search-input" id="searchInput" placeholder="Title, description, club..."
+                               oninput="debounceRender()">
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Category</label>
+                        <select class="filter-select" id="categoryFilter" onchange="renderEvents()">
+                            <option value="">All Categories</option>
+                            <option value="Contests">Contests</option>
+                            <option value="Sports Events">Sports</option>
+                            <option value="Cultural Events">Cultural</option>
+                            <option value="AcademicClubs">Academic</option>
+                            <option value="General Notices">Notices</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Posted By</label>
+                        <select class="filter-select" id="clubFilter" onchange="renderEvents()">
+                            <option value="">All Clubs</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label" style="opacity:0;">Actions</label>
+                        <button class="btn btn-secondary" style="height:56px; width:100%;" onclick="resetFilters()">
+                            Reset Filters
+                        </button>
+                    </div>
+                    </div>
+            </div>
+
+            <div id="listView">
+                <div id="eventsGrid" class="events-grid"></div>
+            </div>
+
+            <div id="calendarView" class="hidden">
+                <div class="calendar-container">
+                    <div class="calendar-nav">
+                        <button class="btn btn-secondary" onclick="changeCalendarMonth(-1)">Prev</button>
+                        <div class="calendar-title" id="calendarTitle"></div>
+                        <button class="btn btn-secondary" onclick="changeCalendarMonth(1)">Next</button>
+                    </div>
+                    <div class="calendar-grid" id="calendarGrid"></div>
+                </div>
+                <div id="eventsForDay" class="hidden" style="margin-top:2rem;">
+                    <div class="search-filters">
+                        <h3 id="dailyEventsTitle" class="calendar-title" style="margin-bottom:1.5rem;">Events on Date</h3>
+                        <div id="dailyEventsList" class="events-grid"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="aboutView" class="hidden">
+                <div class="search-filters">
+                    <h2 style="font-size:1.75rem;font-weight:800;margin-bottom:1.5rem;">About Campus Activities Hub</h2>
+                    <h3 style="font-size:1.25rem;font-weight:700;margin-bottom:0.75rem;color:var(--primary);">Our Aim: Centralized Event Discovery and Engagement</h3>
+                    <p style="line-height:1.6;margin-bottom:1.5rem;">
+                        The primary aim of the Campus Activities Hub is to solve the problem of fragmented student communication. We strive to create a single, easy-to-use platform where students can find all official, approved campus events—from academic contests and sports to cultural festivals and volunteer opportunities—without missing out due to scattered notices or email chains.
+                    </p>
+                    <h3 style="font-size:1.25rem;font-weight:700;margin-bottom:0.75rem;color:var(--primary);">How It's Useful for Students</h3>
+                    <ul style="list-style-type:disc; margin-left:1.5rem; line-height:1.6; margin-bottom:1.5rem;">
+                        <li style="margin-bottom:0.5rem;"><strong>Never Miss an Event:</strong> Easily filter and search events by category (Contests, Sports, Cultural) or the posting club, ensuring you find activities relevant to your interests.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>One-Click Registration & Planning:</strong> Every event card provides quick links for registration (if applicable) and a direct button to add the event to your personal Google Calendar.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>Calendar View:</strong> Visually plan your month with the built-in calendar, which highlights days with scheduled activities.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>Connect with Peers:</strong> The volunteer section allows students to post requests for teammates or crew members, fostering collaboration and team formation for activities like hackathons or sports.</li>
+                        <li style="margin-bottom:0.5rem;"><strong>Stay Updated:</strong> The status badges (Live, Registration Open, Completed) provide instant clarity on the current state of any activity.</li>
+                    </ul>
+                    
+                </div>
+            </div>
+        </main>
+
+        <aside>
+            <div class="sidebar-card">
+                <div class="sidebar-title" style="margin-bottom:0.5rem;">💡 Post a Volunteer Request</div>
+                <button id="openVolunteerFormBtn" class="btn btn-primary" style="width:100%;" onclick="toggleVolunteerModal(true)">
+                    Add New Post
+                </button>
+            </div>
+
+            <div class="sidebar-card">
+                <div class="sidebar-title">🤝 Open Volunteer Requests</div>
+                <div id="volunteerList">
+                    <div class="volunteer-list-empty">
+                        No volunteer posts yet. Be the first to ask for teammates!
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<div id="volunteerModal" class="modal hidden">
+    <div class="modal-content">
+        <div class="sidebar-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+            <span>💡 Volunteer Post Details</span>
+            <button class="btn btn-secondary" onclick="toggleVolunteerModal(false)">
+                Close
+            </button>
+        </div>
+        <form id="volunteerForm">
+            <div class="volunteer-form-group">
+                <label class="vol-label">Event Name/Title</label>
+                <input id="volEventTitle" class="vol-input" type="text"
+                        placeholder="e.g. SIH Hackathon 2025" required />
+            </div>
+            
+            <div class="volunteer-form-group">
+                <label class="vol-label">Event Start Time</label>
+                <input id="volStartTime" class="vol-input" type="datetime-local" required />
+            </div>
+
+            <div class="volunteer-form-group">
+                <label class="vol-label">What kind of volunteers do you need?</label>
+                <textarea id="volDescription" class="vol-textarea"
+                          placeholder="Briefly describe skills, team, time commitment..." required></textarea>
+            </div>
+            <div class="volunteer-form-group">
+                <label class="vol-label">Your LinkedIn profile URL</label>
+                <input id="volLinkedIn" class="vol-input" type="url"
+                        placeholder="https://www.linkedin.com/in/your-name" required />
+            </div>
+            <button id="postVolunteerBtn" type="submit" class="btn btn-primary" style="width:100%;margin-top:0.25rem;">
+                Post Volunteer Request
+            </button>
+            <p style="font-size:0.75rem;color:#6b7280;margin-top:0.4rem;">
+                Only share if you are comfortable. Other students can contact you via LinkedIn.
+            </p>
+        </form>
+    </div>
+</div>
+
+<div id="eventDetailsModal" class="modal hidden">
+    <div class="modal-content event-details-modal-content">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.5rem;">
+            <h2 id="modalEventTitle" class="event-details-title"></h2>
+            <button class="btn btn-secondary" onclick="toggleDetailsModal(false)" style="margin-left: 1rem;">
+                Close
+            </button>
+        </div>
+
+        <div id="modalEventInfo" class="event-details-info">
+            </div>
+
+        <p id="modalEventDescription" class="event-details-description"></p>
+
+        <div style="display: flex; gap: 0.75rem; justify-content: flex-end;">
+            <a id="modalCalendarLink" target="_blank" class="btn btn-secondary" style="text-align:center;text-decoration:none;">
+                Add to Calendar
+            </a>
+            <a id="modalRegistrationLink" target="_blank" class="btn btn-primary hidden" style="text-align:center;text-decoration:none;">
+                Register Now
+            </a>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    // NOTE: Your firebaseConfig is not being modified.
+    const firebaseConfig = {
+        apiKey: "AIzaSyCurgvew2gVG5S4_rkRhOYyhmNSk4BU4qY",
+        authDomain: "campus-hub-2cd64.firebaseapp.com",
+        projectId: "campus-hub-2cd64",
+        storageBucket: "campus-hub-2cd64.firebasestorage.app",
+        messagingSenderId: "1023468926608",
+        appId: "1:1023468926608:web:cf0242c15d6f4337c7ca15",
+        measurementId: "G-VP9DHVXVYD"
+    };
+
+   firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore(); // Initialize Firestore
+
+// 🔥 NEW AUTHENTICATION CODE STARTS HERE
+// Global variable to hold the authenticated user's ID
+let currentUserId = null; 
+
+// --- CRITICAL AUTHENTICATION CHECK ---
+// This function checks if a user is logged in and sets the ID.
+// This must run before any data loading or posting.
+firebase.auth().onAuthStateChanged(user => {
+    if (user) {
+        // User is signed in. This is what Firestore rules check (user.uid).
+        currentUserId = user.uid; 
+        
+        // Now that we have the authenticated user ID, we can safely
+        // load the data and initialize the dashboard.
+        init(); 
+        
+    } else {
+        // User is signed out.
+        console.log("No user is logged in. Redirecting to login...");
+        currentUserId = null;
+        // Optional: Redirect the user to your login page if they are not logged in.
+        // window.location.href = 'login.html'; 
+
+        // For now, call init() even without a user ID, but it's best practice to stop here.
+        init(); 
+    }
+});
+
+    let events = [];
+    let volunteerPosts = [];
+    let currentFilters = {};
+    let currentView = 'list';
+    let currentCalendarDate = new Date();
+
+    function toLocalDateKey(d){
+        return [
+            d.getFullYear(),
+            String(d.getMonth()+1).padStart(2,'0'),
+            String(d.getDate()).padStart(2,'0')
+        ].join('-');
+    }
+
+    const longDateTimeOptions = {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+    };
+    
+    // --- UPDATED showDetails to use modal ---
+    function showDetails(eventId) {
+        const event = events.find(e => e.id === eventId);
+        if (event) {
+            showDetailsModal(event);
+        } else {
+            console.error('Event not found for ID:', eventId);
+            alert('Event details could not be loaded.');
+        }
+    }
+
+    function toggleDetailsModal(visible, event = null) {
+        const modal = document.getElementById('eventDetailsModal');
+        // Use 'visible' class for CSS transition control (opacity/transform)
+        modal.classList.toggle('visible', visible); 
+        // Use 'hidden' for compatibility with existing hidden logic (if needed elsewhere)
+        modal.classList.toggle('hidden', !visible); 
+    }
+
+    function showDetailsModal(event) {
+        const status = getEventStatus(event);
+
+        document.getElementById('modalEventTitle').textContent = event.title;
+        document.getElementById('modalEventDescription').textContent = event.description || 'No detailed description provided.';
+        
+        // --- Event Info Block ---
+        const infoHtml = `
+            <div class="event-details-info-item">
+                Category: <span>${event.category} (${event.subCategory || 'General'})</span>
+            </div>
+            <div class="event-details-info-item">
+                Posted By: <span>${event.postedBy}</span>
+            </div>
+            <div class="event-details-info-item">
+                Venue: <span>${event.venue || 'TBD'}</span>
+            </div>
+            <div class="event-details-info-item">
+                Status: <span class="${status.class}">${status.status}</span>
+            </div>
+            <div class="event-details-info-item">
+                Start Time: <span>${formatDateTimeLocal(event.start)}</span>
+            </div>
+            <div class="event-details-info-item">
+                End Time: <span>${formatDateTimeLocal(event.end)}</span>
+            </div>
+            ${event.registrationDeadline ? `
+                <div class="event-details-info-item">
+                    Registration Ends: <span>${formatDateTimeLocal(event.registrationDeadline)}</span>
+                </div>
+            ` : ''}
+        `;
+        document.getElementById('modalEventInfo').innerHTML = infoHtml;
+        
+        // --- Actions ---
+        const regLink = document.getElementById('modalRegistrationLink');
+        regLink.href = event.registrationLink || '#';
+        regLink.classList.toggle('hidden', !status.canRegister || !event.registrationLink || event.registrationLink === '#');
+
+        document.getElementById('modalCalendarLink').href = makeGoogleCalendarLink(event);
+        
+        toggleDetailsModal(true);
+    }
+    // --- END UPDATED showDetails to use modal ---
+    
+    // ----------------------------------------------------------------------
+    // 🔥 NEW: DEBOUNCE UTILITY AND WRAPPER FOR SEARCH PERFORMANCE
+    // ----------------------------------------------------------------------
+    function debounce(func, delay) {
+        let timeoutId;
+        return function(...args) {
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(() => {
+                func.apply(this, args);
+            }, delay);
+        };
+    }
+
+    // Create a debounced version of renderEvents with a 300ms delay
+    const debounceRender = debounce(renderEvents, 300); 
+
+    // ----------------------------------------------------------------------
+    // 🔥 NEW: RESET FILTERS FUNCTION
+    // ----------------------------------------------------------------------
+    function resetFilters() {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('categoryFilter').value = '';
+        document.getElementById('clubFilter').value = '';
+        renderEvents(); // Re-render the events after clearing filters
+    }
+    // ----------------------------------------------------------------------
+
+   async function init(){
+  setupEventListeners();
+  await loadEvents();
+  await loadVolunteerPosts();
+  await cleanupOldVolunteerPosts();   // ← add this line
+  renderFilters();
+  renderNotifications();
+  renderVolunteerPosts();
+  switchView('list');
+}
+
+
+    function setupEventListeners(){
+        document.getElementById('navList').onclick = () => switchView('list');
+        document.getElementById('navCalendar').onclick = () => switchView('calendar');
+        document.getElementById('navAbout').onclick = () => switchView('about');
+
+        const volForm = document.getElementById('volunteerForm');
+        volForm.addEventListener('submit', handleVolunteerSubmit);
+
+        // Logic to close modal when clicking outside (on the modal overlay)
+        const volunteerModal = document.getElementById('volunteerModal');
+        if (volunteerModal) {
+            volunteerModal.addEventListener('click', (e) => {
+                if (e.target === volunteerModal) {
+                    toggleVolunteerModal(false);
+                }
+            });
+        }
+        
+        // Logic to close new details modal when clicking outside (on the modal overlay)
+        const detailsModal = document.getElementById('eventDetailsModal');
+        if (detailsModal) {
+            detailsModal.addEventListener('click', (e) => {
+                if (e.target === detailsModal) {
+                    toggleDetailsModal(false);
+                }
+            });
+        }
+    }
+    
+    // 🔥 START LOGOUT WIRING (PREVIOUSLY ADDED) 🔥
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+        try {
+            // 1. Tell Firebase to end the current user's session
+            await auth.signOut();
+            
+            // 2. Clear any browser data related to the session (optional but good practice)
+            sessionStorage.clear(); 
+            localStorage.clear();
+
+            // 3. Redirect the user to the login page 
+            // **Assuming your login page is named 'login.html'**
+            window.location.href = 'login.html'; 
+
+        } catch (error) {
+            console.error("Error signing out:", error);
+            alert("Failed to log out. Please try again.");
+        }
+    });
+    // 🔥 END LOGOUT WIRING 🔥
+
+    function switchView(view){
+        currentView = view;
+        document.querySelectorAll('[id^="nav"]').forEach(nav => nav.classList.remove('active'));
+        document.getElementById('nav' + view.charAt(0).toUpperCase() + view.slice(1)).classList.add('active');
+
+        document.getElementById('filtersContainer').classList.toggle('hidden', view !== 'list');
+        document.getElementById('listView').classList.toggle('hidden', view !== 'list');
+        document.getElementById('calendarView').classList.toggle('hidden', view !== 'calendar');
+        document.getElementById('aboutView').classList.toggle('hidden', view !== 'about');
+
+        if(view === 'calendar') renderCalendar();
+    }
+
+    /**
+     * UPDATED: Loads events from Firestore, filtering for 'approved: true'.
+     */
+    async function loadEvents(){
+        try {
+            const eventsRef = db.collection('events').where('approved', '==', true);
+            const snapshot = await eventsRef.get();
+            
+            events = snapshot.docs.map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    title: data.title || 'Untitled Event',
+                    category: data.category || 'General Notices',
+                    subCategory: data.subCategory || 'General',
+                    postedBy: data.postedBy || 'Unknown',
+                    venue: data.venue || 'TBD',
+                    // Use 'start' and 'end' for the main event timing
+                    start: data.start, 
+                    end: data.end,   
+                    // Use 'registrationEnd' for the deadline
+                    registrationDeadline: data.registrationEnd, 
+                    // Use detailedDescription for the main modal content now
+                    description: data.detailedDescription || data.shortDescription || '',
+                    // The registrationLink from your data
+                    registrationLink: data.registrationLink || '#', 
+                    approved: true // Already filtered for approved
+                };
+            });
+
+            // Sort events by start date (newest first)
+            events.sort((a,b)=>new Date(b.start)-new Date(a.start));
+
+        } catch (error) {
+            console.error("Error loading events from Firestore:", error);
+            // Fallback or display error message to user
+            alert("Failed to load campus events. Please check your internet connection and Firebase rules.");
+            events = []; 
+        }
+        
+        // The hardcoded events have been removed, only real data will be used.
+        renderEvents();
+    }
+
+    function getEventStatus(event){
+        const now = Date.now();
+        const start = new Date(event.start).getTime();
+        const end = new Date(event.end).getTime();
+        // Use registrationDeadline from fetched data (which uses registrationEnd)
+        const regDeadline = event.registrationDeadline ? new Date(event.registrationDeadline).getTime() : start;
+        
+        if(now > end){
+            return { status: 'Completed', class: 'status-completed', primary: false, canRegister: false };
+        }
+        
+        if(now >= start && now <= end){
+            return { status: 'Live', class: 'status-live', primary: true, canRegister: false };
+        }
+        
+        if(now < start){
+            if(now >= regDeadline){
+                return { status: 'Registration Closed', class: 'status-reg-closed', primary: false, canRegister: false };
+            }
+            else {
+                return { status: 'Registration Live', class: 'status-reg-live', primary: true, canRegister: true };
+            }
+        }
+        
+        return { status: 'Upcoming', class: 'status-upcoming', primary: true, canRegister: true };
+    }
+
+    function renderEvents(){
+        const filtered = applyFilters(events);
+        const container = document.getElementById('eventsGrid');
+        if(filtered.length===0){
+            container.innerHTML = `
+                <div style="text-align:center;padding:4rem;color:#64748b;">
+                    <div style="font-size:4rem;margin-bottom:1rem;">💡</div>
+                    <h3>No events found</h3>
+                    <p>Try adjusting your filters or check back later!</p>
+                </div>
+            `;
+            return;
+        }
+        container.innerHTML = filtered.map(createEventCard).join('');
+    }
+
+    function formatDateTimeLocal(iso){
+        const d = new Date(iso);
+        return d.toLocaleString(undefined, longDateTimeOptions);
+    }
+
+    function createEventCard(event){
+        const badgeClass = event.category==='Contests' ? 'badge-contests'
+                         : event.category==='Sports Events' ? 'badge-sports'
+                         : event.category==='Cultural Events' ? 'badge-cultural'
+                         : 'badge-cultural'; // Fallback badge for AcademicClubs/General Notices
+        const eventStatus = getEventStatus(event);
+
+        // Conditional rendering of the Register button
+        const registerButtonHtml = eventStatus.canRegister ? `
+            <a href="${event.registrationLink}" target="_blank" class="btn btn-primary" 
+               style="text-align:center;text-decoration:none;">
+                Register Now
+            </a>
+        ` : '';
+
+        return `
+            <div class="event-card">
+                <div class="event-header">
+                    <div style="flex:1;">
+                        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:0.75rem;">
+                            <div class="event-badge ${badgeClass}">${event.category}</div>
+                            <div class="status-badge ${eventStatus.class}">
+                                ${eventStatus.status}
+                            </div>
+                        </div>
+                        <h2 style="font-size:1.5rem;font-weight:800;margin-bottom:0.5rem;color:var(--text);">${event.title}</h2>
+                        <div style="font-size:1rem;color:#64748b;margin-bottom:1rem;">${event.postedBy} • ${event.subCategory || 'General'}</div>
+                        <p style="line-height:1.6;color:var(--text);margin-bottom:1rem;height: 4.8rem; overflow: hidden;">${event.description.substring(0, 150) + (event.description.length > 150 ? '...' : '') || 'No short description available.'}</p>
+                        <div style="display:flex;gap:1rem;font-size:0.875rem;color:#64748b;flex-wrap:wrap;">
+                            <span>${event.venue || 'TBD'}</span>
+                            <span>${formatDateTimeLocal(event.start)}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="event-actions">
+                    ${registerButtonHtml}
+                    <button onclick="showDetails('${event.id}')" 
+                              class="btn btn-secondary">
+                        More Details
+                    </button>
+                    <a href="${makeGoogleCalendarLink(event)}" target="_blank" class="btn btn-secondary" 
+                       style="text-align:center;text-decoration:none;">
+                        Calendar
+                    </a>
+                </div>
+            </div>`;
+    }
+
+    function renderFilters(){
+        const clubFilter = document.getElementById('clubFilter');
+        
+        // Define a set of standard, hardcoded organizations to ensure they always appear
+        const staticOrganizations = [
+            "Student Council", 
+            "Technical Club (CSI)", 
+            "Cultural Committee (A/V)", 
+            "Sports Department",
+            "Literary Society",
+            "IEEE Student Chapter"
+        ];
+
+        // Get all unique organizations from the fetched events
+        const dynamicOrganizations = events.map(e=>e.postedBy);
+        
+        // Combine static list with dynamic list and get unique values
+        const allOrganizations = [...new Set([...staticOrganizations, ...dynamicOrganizations])]; 
+        
+        // Remove 'Unknown' or any other unwanted system values if they appear in dynamic list
+        const filteredOrganizations = allOrganizations.filter(name => name && name !== 'Unknown' && name !== 'N/A');
+
+        let optionsHtml = '<option value="">All Clubs</option>';
+        optionsHtml += filteredOrganizations.sort().map(c=>`<option value="${c}">${c}</option>`).join('');
+        
+        clubFilter.innerHTML = optionsHtml;
+    }
+
+    function renderNotifications(){
+        // no-op: left here if you later wire real settings
+    }
+
+    function getEventsForMonth(date){
+        const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1).getTime();
+        const endOfMonth   = new Date(date.getFullYear(), date.getMonth()+1, 0, 23,59,59).getTime();
+        const approvedEvents = events.filter(e=>e.approved);
+        const eventsByDay = {};
+        approvedEvents.forEach(ev=>{
+            const eventStart = new Date(ev.start);
+            const t = eventStart.getTime();
+            if(t >= startOfMonth && t <= endOfMonth){
+                const key = toLocalDateKey(eventStart);
+                if(!eventsByDay[key]) eventsByDay[key] = [];
+                eventsByDay[key].push(ev);
+            }
+        });
+        return eventsByDay;
+    }
+
+    function renderCalendar(){
+        const calendarGrid = document.getElementById('calendarGrid');
+        const calendarTitle = document.getElementById('calendarTitle');
+        const now = new Date();
+        calendarTitle.textContent = currentCalendarDate.toLocaleString('en-GB',{ month:'long', year:'numeric' });
+        const todayKey = toLocalDateKey(now);
+
+        const startDay = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), 1).getDay();
+        const daysInMonth = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth()+1, 0).getDate();
+        const eventsByDay = getEventsForMonth(currentCalendarDate);
+
+        const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        let html = dayNames.map(d=>`<div class="calendar-header">${d}</div>`).join('');
+
+        for(let i=0;i<startDay;i++){
+            html += '<div class="calendar-day inactive"></div>';
+        }
+
+        for(let day=1; day<=daysInMonth; day++){
+            const dayDate = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth(), day);
+            const key = toLocalDateKey(dayDate);
+            const dayEvents = eventsByDay[key] || [];
+            const isToday = key === todayKey;
+            let eventsHtml = '';
+            if(dayEvents.length>0){
+                eventsHtml = '<div class="day-events">';
+                dayEvents.slice(0,3).forEach(ev => { eventsHtml += `<span>${ev.title}</span>`; });
+                if(dayEvents.length>3){
+                    eventsHtml += `<span>...${dayEvents.length-3} more</span>`;
+                }
+                eventsHtml += '</div>';
+            }
+            html += `
+                <div class="calendar-day ${isToday ? 'today' : ''} ${dayEvents.length ? 'has-events' : ''}"
+                     onclick="showDailyEvents('${key}')">
+                    <div class="day-number">${day}</div>
+                    ${eventsHtml}
+                </div>`;
+        }
+        calendarGrid.innerHTML = html;
+        document.getElementById('eventsForDay').classList.add('hidden');
+    }
+
+    function changeCalendarMonth(offset){
+        currentCalendarDate.setMonth(currentCalendarDate.getMonth()+offset);
+        renderCalendar();
+    }
+
+    function showDailyEvents(dateKey){
+        const container = document.getElementById('eventsForDay');
+        const list = document.getElementById('dailyEventsList');
+        const titleEl = document.getElementById('dailyEventsTitle');
+
+        const [y,m,d] = dateKey.split('-').map(Number);
+        const selected = new Date(y, m-1, d);
+        titleEl.textContent = selected.toLocaleDateString('en-GB', {
+            day:'numeric',
+            month:'long',
+            year:'numeric'
+        });
+
+        const dayEvents = events
+            .filter(e=>e.approved && toLocalDateKey(new Date(e.start))===dateKey)
+            .sort((a,b)=>new Date(a.start)-new Date(b.start));
+
+        if(dayEvents.length===0){
+            list.innerHTML = `<div style="text-align:center;padding:2rem;color:#64748b;">
+                                <h3>No events scheduled for this day.</h3>
+                            </div>`;
+        }else{
+            list.innerHTML = dayEvents.map(createEventCard).join('');
+        }
+        container.classList.remove('hidden');
+        container.scrollIntoView({behavior:'smooth'});
+    }
+
+    function makeGoogleCalendarLink(event){
+        const start = new Date(event.start).toISOString().replace(/-|:|\.\d{3}/g,'');
+        const end   = new Date(event.end).toISOString().replace(/-|:|\.\d{3}/g,'');
+        const details = `Posted By: ${event.postedBy}\n${event.category}\n\n${event.description || ''}`;
+        const params = new URLSearchParams({
+            action: 'TEMPLATE',
+            text: event.title,
+            dates: `${start}/${end}`,
+            details: details,
+            location: event.venue || 'TBD'
+        });
+        return `https://www.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function applyFilters(eventList){
+        const search = document.getElementById('searchInput').value.toLowerCase();
+        const category = document.getElementById('categoryFilter').value;
+        const club = document.getElementById('clubFilter').value;
+
+        return eventList.filter(event => {
+            const matchesSearch = !search ||
+                event.title.toLowerCase().includes(search) ||
+                event.description.toLowerCase().includes(search) ||
+                event.postedBy.toLowerCase().includes(search);
+
+            const matchesCategory = !category || event.category === category;
+            const matchesClub = !club || event.postedBy === club;
+            
+            return matchesSearch && matchesCategory && matchesClub;
+        });
+    }
+
+    // --- Volunteer Post Logic (Kept for completeness) ---
+
+    // Toggle function for the Volunteer Modal
+    function toggleVolunteerModal(visible, clearForm = true) {
+        const modal = document.getElementById('volunteerModal');
+        modal.classList.toggle('visible', visible);
+        modal.classList.toggle('hidden', !visible);
+        if (!visible && clearForm) {
+            document.getElementById('volunteerForm').reset();
+        }
+    }
+
+    // --- START AI VERIFICATION SIMULATION (MODIFIED) ---
+    /**
+     * Simulates an AI check for the appropriateness and relevance of a volunteer request description.
+     * The description must be related to an approved campus activity category (Sports, Cultural, Technical, Arts).
+     * @param {string} description The volunteer request description.
+     * @returns {Promise<{success: boolean, message: string}>} The result of the verification.
+     */
+    async function verifyVolunteerRequest(description) {
+        // Define relevant keywords for acceptable categories
+        const categoryKeywords = {
+            sports: ["football", "basketball", "cricket", "tournament", "team", "match", "athletics", "league", "sports", "coach", "referee"],
+            cultural: ["dance", "music", "drama", "festival", "theater", "performance", "culture", "celebration", "poetry", "literary", "art"],
+            technical: ["code", "hackathon", "software", "hardware", "programming", "developer", "AI", "ML", "robotics", "technical", "engineering", "tech", "coding"],
+            arts: ["painting", "drawing", "sculpture", "design", "gallery", "exhibit", "creative", "visual arts", "crafts", "artist"]
+        };
+        
+        // Define keywords that are definitely inappropriate (safety check)
+        const inappropriateKeywords = ["spam", "testonly", "adult content", "offensive", "illegal", "violence", "harassment", "scam"]; 
+
+        const lowerCaseDescription = description.toLowerCase();
+        let isRelevant = false;
+        let isAppropriate = true;
+
+        // 1. Check for Inappropriate Content (Safety Filter)
+        for (const word of inappropriateKeywords) {
+            if (lowerCaseDescription.includes(word)) {
+                isAppropriate = false;
+                break;
+            }
+        }
+        
+        if (!isAppropriate) {
+            return { 
+                success: false, 
+                message: "Request failed to post: The content was flagged as inappropriate by the AI filter. Please revise your description to comply with community guidelines."
+            };
+        }
+
+        // 2. Check for Relevance to Approved Categories (Minimum length check also here)
+        if (description.length < 20) {
+             return { 
+                success: false, 
+                message: "Request failed to post: The description is too short. Please provide more details (min 20 characters)."
+            };
+        }
+        
+        // Check for category keywords
+        for (const category in categoryKeywords) {
+            if (categoryKeywords[category].some(keyword => lowerCaseDescription.includes(keyword))) {
+                isRelevant = true;
+                break;
+            }
+        }
+        
+        // 3. Simulated Delay for 'AI thinking' effect (Optional)
+        // In a real application, the asynchronous API call would handle this delay.
+        // await new Promise(resolve => setTimeout(resolve, 300)); 
+
+        if (isRelevant) {
+            return { 
+                success: true, 
+                message: "Verification successful. The request is relevant to an approved category." 
+            };
+        } else {
+            return { 
+                success: false, 
+                message: "Request failed to post: The description is not clearly related to 'Sports', 'Cultural Events', 'Technical', or 'Arts'. Please ensure your description clearly indicates the type of volunteers you need for one of these activities."
+            };
+        }
+    }
+    // --- END AI VERIFICATION SIMULATION (MODIFIED) ---
+
+
+    async function handleVolunteerSubmit(e) {
+        e.preventDefault();
+        
+        const title = document.getElementById('volEventTitle').value;
+        const startTime = document.getElementById('volStartTime').value;
+        const description = document.getElementById('volDescription').value;
+        const linkedIn = document.getElementById('volLinkedIn').value;
+        
+        // --- START AI VERIFICATION STEP ---
+        const verificationResult = await verifyVolunteerRequest(description);
+
+        if (!verificationResult.success) {
+            alert(verificationResult.message);
+            console.warn("Volunteer request rejected by AI filter:", verificationResult.message);
+            return; // STOP execution if verification fails
+        }
+        // --- END AI VERIFICATION STEP ---
+
+        try {
+            await db.collection('volunteerPosts').add({
+                title,
+                eventStart: new Date(startTime).toISOString(), // Key changed to eventStart for consistency
+                description,
+                linkedIn,
+                postedBy: currentUserId, // Use simulated user ID
+                postedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            // Update success message to reflect successful verification
+            alert('Volunteer request posted successfully! (AI Verified)'); 
+            toggleVolunteerModal(false);
+            await loadVolunteerPosts();
+        } catch (error) {
+            console.error("Error posting volunteer request:", error);
+            alert('Failed to post request: ' + error.message);
+        }
+    }
+    
+  async function loadVolunteerPosts() {
+  try {
+    const snap = await db
+      .collection('volunteerPosts')
+      .orderBy('postedAt', 'desc')
+      .get();
+
+    volunteerPosts = snap.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        eventTitle: data.eventTitle || data.title || 'Untitled',
+        eventStart: data.eventStart || data.volStartTime || null,
+        description: data.description || data.volDescription || '',
+        linkedinUrl: data.linkedinUrl || data.volLinkedIn || '#',
+        postedBy: data.postedBy || null
+      };
+    });
+  } catch (err) {
+    console.error('Error loading volunteer posts:', err);
+    volunteerPosts = [];
+  }
+}
+
+
+async function deleteVolunteerPost(postId) {
+  if (!confirm('Are you sure you want to delete this volunteer post?')) return;
+
+  try {
+    const docRef = db.collection('volunteerPosts').doc(postId);
+    const snap = await docRef.get();
+    if (!snap.exists) return;
+
+    const data = snap.data();
+    if (!currentUserId || data.postedBy !== currentUserId) {
+      alert('You can only delete your own volunteer posts.');
+      return;
+    }
+
+    await docRef.delete();
+    volunteerPosts = volunteerPosts.filter(p => p.id !== postId);
+    renderVolunteerPosts();
+  } catch (err) {
+    console.error('Error deleting volunteer post:', err);
+    alert('Failed to delete volunteer post. Please try again.');
+  }
+}
+
+async function cleanupOldVolunteerPosts() {
+  try {
+    const today = new Date();
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const endOfToday   = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
+
+    // Change 'eventStart' here if your field name is different
+    const snap = await db.collection('volunteerPosts')
+      .where('eventStart', '>=', startOfToday)
+      .where('eventStart', '<=', endOfToday)
+      .get();
+
+    if (snap.empty) return;
+
+    const batch = db.batch();
+    snap.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+  } catch (err) {
+    console.error('Error cleaning up volunteer posts:', err);
+  }
+}
+
+  function renderVolunteerPosts() {
+  const container = document.getElementById('volunteerList');
+  if (!volunteerPosts.length) {
+    container.innerHTML = `
+      <div class="volunteer-list-empty">
+        No volunteer posts yet. Be the first to ask for teammates!
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = volunteerPosts.map(post => {
+    const canDelete = currentUserId && post.postedBy === currentUserId;
+
+    let startDate = null;
+    const raw = post.eventStart;
+    if (raw && typeof raw === 'object' && typeof raw.toDate === 'function') {
+      startDate = raw.toDate();
+    } else if (raw) {
+      startDate = new Date(raw);
+    }
+    const dateText = startDate && !isNaN(startDate) ? startDate.toLocaleString() : 'No date set';
+
+    return `
+      <div class="vol-post">
+        <div class="vol-post-header">
+          <div>
+            <div class="vol-post-title">${post.eventTitle || 'Untitled'}</div>
+            <div class="vol-post-meta">
+              ${dateText}
+            </div>
+            <div class="vol-post-meta">
+              ${post.description || ''}
+            </div>
+            <a href="${post.linkedinUrl || '#'}" target="_blank">View LinkedIn</a>
+          </div>
+          ${canDelete ? `
+          <button class="btn btn-danger"
+                  onclick="deleteVolunteerPost('${post.id}')">
+            Delete
+          </button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+
+
+
+
+</script>
+</body>
+</html>
+```
